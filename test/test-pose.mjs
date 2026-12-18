@@ -46,6 +46,18 @@ for (const o of ORIENTATIONS) assert.equal(parseOrientation({ orientation: o }),
   assert.equal(calls.length, 0, "a refused orientation touches nothing");
 }
 
+// Why: the screenshot code must know which panel is lit (axe returns black for the closed outer panel), also after a failed fold.
+{
+  const { ctx, deps } = fakes();
+  await foldStep("fold", "closed", {}, deps);
+  assert.equal(ctx.pose, "closed");
+  await foldStep("unfold", "open", {}, deps);
+  assert.equal(ctx.pose, "open");
+  const bad = fakes({ runAd: async () => { throw new Error("hinge unverified"); } });
+  await assert.rejects(foldStep("fold", "closed", {}, bad.deps), /fold failed/);
+  assert.equal(bad.ctx.pose, "unknown", "a failed fold may have moved the hinge: not assumed open");
+}
+
 // Why: fold defaults to closed and unfold to open; a wrong default would put the device on the wrong panel.
 assert.equal(parsePose("fold", {}, "closed"), "closed");
 assert.equal(parsePose("unfold", {}, "open"), "open");

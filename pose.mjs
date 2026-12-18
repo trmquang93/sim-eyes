@@ -67,7 +67,9 @@ export async function foldStep(tool, defaultPose, args, { ctx, ensureBound, runA
   let out;
   try {
     out = await runAd(["fold", pose], { timeoutMs: FOLD_TIMEOUT_MS });
+    ctx.pose = pose;
   } catch (err) {
+    ctx.pose = "unknown"; // the hinge may have moved
     // The hinge may have moved even though agent-device could not verify the pose (an Xcode without devicectl's hinge stream): the cache is stale either way, and the size tells which panel is lit.
     await settle().catch(() => {});
     throw new Error(`${tool} failed: ${String(err.message).trim().replace(/\s*\n\s*/g, " ").slice(0, 500)}${sizeNote(ctx)}`);

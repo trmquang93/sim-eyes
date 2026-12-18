@@ -59,5 +59,11 @@ export function uprightTurn(png, points, orientation) {
   return orientation === "landscape-right" ? 90 : 270;
 }
 
+/**
+ * Whether axe's screenshot shows the panel that is lit. axe grabs the foldable's inner display, so with the fold closed
+ * (or in an unknown pose after a failed fold, or half-open) it returns a black image; agent-device's own screenshot follows the lit panel.
+ */
+export const axeSeesLitPanel = (pose) => pose == null || pose === "open";
+
 /** agent-device gives up after one runner restart per request; the phone's runner is usually healthy on the next call. */
 export const isRunnerRestartFailure = (err) => /runner was already restarted/i.test(err?.message ?? "");
