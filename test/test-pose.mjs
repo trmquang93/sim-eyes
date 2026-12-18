@@ -38,7 +38,7 @@ for (const o of ORIENTATIONS) assert.equal(parseOrientation({ orientation: o }),
   assert.deepEqual(calls[1], { settle: true }, "the screen is re-read after the turn");
   assert.equal(r.outcome, "done");
   assert.match(r.summary, /^rotate: done, device is landscape-left\./);
-  assert.ok(ctx);
+  assert.equal(ctx.orientation, "landscape-left", "the screenshot code needs the orientation to turn the image upright");
 }
 {
   const { calls, deps } = fakes();

@@ -54,6 +54,7 @@ const sizeNote = (ctx) => (ctx.screenSize ? ` Screen ${Math.round(ctx.screenSize
 export async function rotateStep(args, { ctx, runAd, settle }) {
   const orientation = parseOrientation(args);
   await runAd(["orientation", orientation]);
+  ctx.orientation = orientation;
   await settle();
   return { outcome: "done", landed: true, summary: `rotate: done, device is ${orientation}.${sizeNote(ctx)} Every control position changed.` };
 }
