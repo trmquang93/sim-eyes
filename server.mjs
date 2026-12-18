@@ -24,7 +24,7 @@ import { shortBatchReminder } from "./batch-plan.mjs";
 import { TAP_FALLBACK_STEPS, helpRequest, notRunText, pausedReminder, stepFailed, tapResult, tapWithFallback } from "./tap-recovery.mjs";
 import { staleSimEyesSessions } from "./stale-sessions.mjs";
 import { acquireDeviceLock, DeviceBusyError, deviceLockHeldBy, releaseDeviceLock } from "./device-lock.mjs";
-import { isAnyUdid, isRunnerRestartFailure, needsDownscale, pickDevice, pngSize, uprightTurn } from "./device-target.mjs";
+import { isAnyUdid, isRunnerRestartFailure, needsDownscale, pickDevice, pngSize, uprightTurn, axeSeesLitPanel } from "./device-target.mjs";
 import { BACK_GOAL, backTargets, dragEnds, gestureNode, gridPlan, pinchPlan, tapCount, tapGoalNames, tapTarget, tapTargets } from "./act-direct.mjs";
 import { controlsLine, coveredControlsLine, coveredScreenLine, screenLine } from "./screen-summary.mjs";
 import { screenCover } from "./cover-check.mjs";
@@ -586,7 +586,7 @@ async function currentShot(tag = "screen") {
 /** An iOS simulator screenshot straight from axe (0.2 s instead of 1.7 s), shrunk to points. False when it cannot be taken that way. */
 async function axeShot(path) {
   const b = ctx.binding;
-  if (process.env.SIM_EYES_NO_NATIVE || !b || b.kind === "device" || (b.platform && b.platform !== "ios") || !isUdid(b.udid ?? "")) return false;
+  if (process.env.SIM_EYES_NO_NATIVE || !axeSeesLitPanel(ctx.pose) || !b || b.kind === "device" || (b.platform && b.platform !== "ios") || !isUdid(b.udid ?? "")) return false;
   try {
     if (!ctx.screenSize) await takeSnapshot();
     await execCmd("axe", ["screenshot", "--udid", b.udid, "--output", path]);

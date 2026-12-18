@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { isRunnerRestartFailure, needsDownscale, pngSize, isAnyUdid, isPhysicalUdid, pickDevice, uprightTurn } from "../device-target.mjs";
+import { axeSeesLitPanel, isRunnerRestartFailure, needsDownscale, pngSize, isAnyUdid, isPhysicalUdid, pickDevice, uprightTurn } from "../device-target.mjs";
 
 const phone = { platform: "ios", kind: "device", id: "00008120-001429D11A42201E", name: "Quang’s iPhone", booted: true };
 const pad = { platform: "ios", kind: "device", id: "00008103-000128C61108801E", name: "iPad", booted: true };
@@ -47,6 +47,15 @@ assert.throws(() => pngSize(Buffer.alloc(30)), /not a PNG/);
   assert.equal(uprightTurn({ width: 669, height: 951 }, { width: 951, height: 669 }, undefined), 0, "a Duo inner panel (landscape-shaped, never rotated) is not turned");
   assert.equal(uprightTurn({ width: 430, height: 932 }, undefined, "landscape-left"), 0, "no screen size: nothing to match");
 }
+
+// Rule: on a foldable simulator, a screenshot must come from the lit panel. axe only sees the inner display (black when closed).
+assert.equal(axeSeesLitPanel(undefined), true, "no fold step yet: a normal simulator");
+assert.equal(axeSeesLitPanel("open"), true);
+assert.equal(axeSeesLitPanel("closed"), false, "closed: the outer panel is lit, axe returns black");
+assert.equal(axeSeesLitPanel("half-open"), false);
+assert.equal(axeSeesLitPanel("unknown"), false, "a failed fold may have moved the hinge");
+// Rule: after a fold to the closed outer panel the image is already the screen's (portrait) shape, even if the device was last rotated to landscape.
+assert.equal(uprightTurn({ width: 466, height: 678 }, { width: 466, height: 678 }, "landscape-left"), 0, "closed outer panel is not turned");
 
 // Live phone: the first gesture/snapshot after a screen change fails once with this text; any other failure must not be retried.
 assert.equal(isRunnerRestartFailure(new Error('iOS runner was already restarted during this request and "gesture" still failed')), true);
