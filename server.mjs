@@ -61,6 +61,7 @@ import { retryDaemonStartup } from "./ad-daemon.mjs";
 import { platformDiffersFromBinding, preferDiffersFromBinding, preferHonored, SESSION_ID_RULE, targetDiffersFromBinding } from "./binding-prefer.mjs";
 import { normalizeAndroidNodes } from "./android-tree.mjs";
 import { nativeCommands, EXTRA_KEYS, BUTTONS } from "./native.mjs";
+import { rotateStep as rotateStepFor, foldStep as foldStepFor, afterPoseChange } from "./pose.mjs";
 import { choiceGroup, controlKey, focusPackage, isBackLike, isForward, namedOptions, needsChoice, typicalChoice, valuesPending, wantsForward, flowInstruction, flowTracker, nextFill, optionsLeft, screenReport, shouldDismissKeyboard, untilReached } from "./flow.mjs";
 import { launchCommands, stepSummary, takeoverHint, wantsImage, wantsStructure, withSavePath, needsShot as stepNeedsShot } from "./step-output.mjs";
 import { adTargetArgs, androidResetArgs, normalizePlatform, parseWmDensity, scaleAdArgs, screenshotArgs } from "./platform.mjs";
@@ -1368,6 +1369,11 @@ async function openUrlStep(args) {
   return { outcome: "done", landed: true, summary: `open_url: done, opened ${url}.` };
 }
 
+const poseDeps = () => ({ ctx, ensureBound, runAd, settle: () => afterPoseChange(ctx, { sleep, snapshot: takeSnapshot }) });
+
+/** The `rotate` step: turn the device to an orientation (agent-device, iOS and Android). */
+const rotateStep = (args) => rotateStepFor(args, poseDeps());
+
 async function waitStep(args) {
   const ms = clampMs(args.ms, 700, 0, 10000);
   await sleep(ms);
@@ -1714,6 +1720,9 @@ const SCREEN_STEPS = {
   screenshot: screenshotStep,
   button: buttonStep,
   open_url: openUrlStep,
+  rotate: rotateStep,
+  fold: (args) => foldStepFor("fold", "closed", args, poseDeps()),
+  unfold: (args) => foldStepFor("unfold", "open", args, poseDeps()),
   goal: goalStep,
   run: runFlowStep,
   launch: launchStep,
@@ -1782,6 +1791,9 @@ const STEP_TABLE = `Each step is { "tool": <step>, ...args }.
 | screenshot | See the screen: returns an image. Timed: catch a transition | save or path (optional file to keep it); after_ms (wait, then capture without reading the tree); burst {count (max 10), every_ms}: numbered frames saved, last one returned |
 | button | A hardware button | name: home, lock, siri, side_button, apple_pay (Android: home, lock) |
 | open_url | A deep link or web URL | url (with scheme) |
+| rotate | Turn the device (portrait, landscape layouts); the screen size changes | orientation: portrait, portrait-upside-down, landscape-left, landscape-right (or direction: left / right for landscape-left / landscape-right) |
+| fold | Close a foldable iPhone simulator (iPhone Duo) onto its outer panel; takes 10–16 s | pose: closed (default), half-open or open |
+| unfold | Open a foldable iPhone simulator (iPhone Duo) onto its inner panel; takes 10–16 s | pose: open (default), half-open or closed |
 | run | A whole flow, screen after screen, on its own in one call: fills fields from values, picks options, taps forward; stops as "stuck on <screen>" with a takeover line | task (the flow in plain language); values (field text, a list in field order or {label: text}); until (text that proves done); max_steps (default 40); shots (folder for a picture per screen). Needs TYPESAFE_API_KEY |
 | goal | The route is not known: reach an end state | goal (the end state); max_steps (default ${ACT_DEFAULT_STEPS}, max ${ACT_MAX_STEPS}; 8–25 for a multi-action goal); text (the only text goal may type). Needs TYPESAFE_API_KEY |
 | launch | Start an app with launch arguments, inside the batch (not a simctl / adb call outside it) | id (bundle id / package id); args (list: iOS launch arguments such as ["-UseFake","1"]; Android am extras such as ["--es","UseFake","1"], which also need activity); activity (Android, e.g. "vn.x.MainActivity"); terminate:false keeps a running copy; app_path (iOS simulator: path of a built .app, installed first; id is read from its Info.plist when absent) |
@@ -1953,7 +1965,7 @@ Response: one text line per step. A failed step ends the batch with its reason, 
                 tool: {
                   type: "string",
                   enum: [...STEP_TOOLS],
-                  description: "The step: tap, tap_seq, tap_at, double_tap, tap_grid, back, scroll, swipe, pinch, type, key, drag, long_press, wait, look, screenshot, button, open_url, goal, run, launch, open or record. See the table in the batch description.",
+                  description: "The step: tap, tap_seq, tap_at, double_tap, tap_grid, back, scroll, swipe, pinch, type, key, drag, long_press, wait, look, screenshot, button, open_url, rotate, fold, unfold, goal, run, launch, open or record. See the table in the batch description.",
                 },
                 id: { type: "string", description: "launch: bundle id (iOS) or package id (Android)." },
                 args: { type: "array", items: { type: "string" }, description: "launch: iOS launch arguments, or Android `am start` extras." },
@@ -1987,6 +1999,8 @@ Response: one text line per step. A failed step ends the batch with its reason, 
                 submit: { type: "boolean", description: "type: press return after entering the text." },
                 key: { type: "string", enum: ["return", "dismiss", ...EXTRA_KEYS], description: "key: the keyboard return key, hide the keyboard, or an editing key." },
                 url: { type: "string", description: "open_url: the URL or deep link, with its scheme." },
+                orientation: { type: "string", enum: ["portrait", "portrait-upside-down", "landscape-left", "landscape-right", "landscape"], description: "rotate: the orientation to turn the device to." },
+                pose: { type: "string", enum: ["closed", "half-open", "open"], description: "fold (default closed), unfold (default open): the pose of a foldable iPhone simulator (iPhone Duo). Every control position changes after it." },
                 after_ms: { type: "number", description: "screenshot: wait this long, then capture without reading the tree (0–10000)." },
                 burst: { type: "object", properties: { count: { type: "number" }, every_ms: { type: "number" } }, description: "screenshot: capture count frames (max 10) every_ms apart, saved as numbered files." },
                 app_path: { type: "string", description: "launch: path of a built .app to install on the iOS simulator before launching." },
