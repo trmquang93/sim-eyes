@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { isRunnerRestartFailure, needsDownscale, pngSize, isAnyUdid, isPhysicalUdid, pickDevice } from "../device-target.mjs";
+import { isRunnerRestartFailure, needsDownscale, pngSize, isAnyUdid, isPhysicalUdid, pickDevice, uprightTurn } from "../device-target.mjs";
 
 const phone = { platform: "ios", kind: "device", id: "00008120-001429D11A42201E", name: "Quang’s iPhone", booted: true };
 const pad = { platform: "ios", kind: "device", id: "00008103-000128C61108801E", name: "iPad", booted: true };
@@ -34,6 +34,19 @@ assert.equal(needsDownscale(pngSize(png), { width: 393, height: 852 }), true, "a
 assert.equal(needsDownscale({ width: 393, height: 852 }, { width: 393, height: 852 }), false, "a 1x shot is left alone");
 assert.equal(needsDownscale({ width: 393, height: 852 }, undefined), false);
 assert.throws(() => pngSize(Buffer.alloc(30)), /not a PNG/);
+
+// Rule: a landscape screenshot is rotated upright to match the screen size. The simulator's framebuffer stays portrait
+// after `rotate`, so a 430x932 image under a 932x430 screen must be turned, not squashed by the resize.
+{
+  const land = { width: 932, height: 430 };
+  // Degrees measured on a live simulator (Safari): left needs 270, right 90; the other way round shows the page upside down.
+  assert.equal(uprightTurn({ width: 430, height: 932 }, land, "landscape-left"), 270, "a portrait image under a landscape-left screen is turned");
+  assert.equal(uprightTurn({ width: 430, height: 932 }, land, "landscape-right"), 90, "landscape-right turns the opposite way");
+  assert.equal(uprightTurn({ width: 932, height: 430 }, land, "landscape-left"), 0, "an image already in the screen's shape is left alone");
+  assert.equal(uprightTurn({ width: 430, height: 932 }, { width: 430, height: 932 }, "portrait"), 0, "portrait is unchanged");
+  assert.equal(uprightTurn({ width: 669, height: 951 }, { width: 951, height: 669 }, undefined), 0, "a Duo inner panel (landscape-shaped, never rotated) is not turned");
+  assert.equal(uprightTurn({ width: 430, height: 932 }, undefined, "landscape-left"), 0, "no screen size: nothing to match");
+}
 
 // Live phone: the first gesture/snapshot after a screen change fails once with this text; any other failure must not be retried.
 assert.equal(isRunnerRestartFailure(new Error('iOS runner was already restarted during this request and "gesture" still failed')), true);

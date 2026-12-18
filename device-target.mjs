@@ -48,5 +48,16 @@ export function pngSize(buf) {
 export const needsDownscale = (png, points) =>
   !!points && (Math.abs(png.width - points.width) > 1 || Math.abs(png.height - points.height) > 1);
 
+/**
+ * Degrees (clockwise) to turn a simulator screenshot so its content reads upright at the screen's shape. The simulator's
+ * framebuffer stays portrait after a rotation, while the screen size from the tree is landscape: the image is the wrong
+ * shape (rotated inside the frame), and resizing it to the screen size would only squash it. 0 when the shapes agree.
+ */
+export function uprightTurn(png, points, orientation) {
+  if (orientation !== "landscape-left" && orientation !== "landscape-right") return 0; // a foldable's inner panel is landscape-shaped without a rotation
+  if (!points || (png.width > png.height) === (points.width > points.height)) return 0;
+  return orientation === "landscape-right" ? 90 : 270;
+}
+
 /** agent-device gives up after one runner restart per request; the phone's runner is usually healthy on the next call. */
 export const isRunnerRestartFailure = (err) => /runner was already restarted/i.test(err?.message ?? "");

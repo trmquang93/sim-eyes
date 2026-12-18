@@ -24,7 +24,7 @@ import { shortBatchReminder } from "./batch-plan.mjs";
 import { TAP_FALLBACK_STEPS, helpRequest, notRunText, pausedReminder, stepFailed, tapResult, tapWithFallback } from "./tap-recovery.mjs";
 import { staleSimEyesSessions } from "./stale-sessions.mjs";
 import { acquireDeviceLock, DeviceBusyError, deviceLockHeldBy, releaseDeviceLock } from "./device-lock.mjs";
-import { isAnyUdid, isRunnerRestartFailure, needsDownscale, pickDevice, pngSize } from "./device-target.mjs";
+import { isAnyUdid, isRunnerRestartFailure, needsDownscale, pickDevice, pngSize, uprightTurn } from "./device-target.mjs";
 import { BACK_GOAL, backTargets, dragEnds, gestureNode, gridPlan, pinchPlan, tapCount, tapGoalNames, tapTarget, tapTargets } from "./act-direct.mjs";
 import { controlsLine, coveredControlsLine, coveredScreenLine, screenLine } from "./screen-summary.mjs";
 import { screenCover } from "./cover-check.mjs";
@@ -590,8 +590,7 @@ async function axeShot(path) {
   try {
     if (!ctx.screenSize) await takeSnapshot();
     await execCmd("axe", ["screenshot", "--udid", b.udid, "--output", path]);
-    const png = pngSize(await readFile(path));
-    if (needsDownscale(png, ctx.screenSize)) await execCmd("sips", ["-z", String(ctx.screenSize.height), String(ctx.screenSize.width), path, "--out", path]);
+    await fitShotToScreen(path);
     return true;
   } catch {
     return false;
@@ -609,10 +608,18 @@ async function androidShot(path) {
 async function deviceShot(path) {
   await runAd(["screenshot", path]);
   if (!ctx.screenSize) await takeSnapshot();
-  const png = pngSize(await readFile(path));
-  if (needsDownscale(png, ctx.screenSize)) {
-    await execCmd("sips", ["-z", String(ctx.screenSize.height), String(ctx.screenSize.width), path, "--out", path]);
+  await fitShotToScreen(path);
+}
+
+/** Turn a landscape screenshot upright (the framebuffer stays portrait), then shrink it to 1 px per point. */
+async function fitShotToScreen(path) {
+  let png = pngSize(await readFile(path));
+  const turn = uprightTurn(png, ctx.screenSize, ctx.orientation);
+  if (turn) {
+    await execCmd("sips", ["-r", String(turn), path, "--out", path]);
+    png = pngSize(await readFile(path));
   }
+  if (needsDownscale(png, ctx.screenSize)) await execCmd("sips", ["-z", String(ctx.screenSize.height), String(ctx.screenSize.width), path, "--out", path]);
 }
 
 async function readBase64(path) {
