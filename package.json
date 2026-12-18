@@ -79,11 +79,11 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",
     "@typesafe-ai/sdk": "^0.7.0",
-    "agent-device": "0.21.19",
+    "agent-device": "0.22.7",
     "zod": "^3.24.2"
   },
   "simEyes": {
-    "agentDevice": "0.21.19"
+    "agentDevice": "0.22.7"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
